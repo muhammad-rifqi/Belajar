@@ -1,0 +1,509 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meeting Recorder</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: Arial, sans-serif;
+}
+
+body {
+  min-height: 100vh;
+  background: #f1f5f9;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.container {
+  background: white;
+  width: 100%;
+  max-width: 480px;
+  padding: 30px;
+  border-radius: 20px;
+  box-shadow: 0 10px 35px rgba(0,0,0,.08);
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 25px;
+}
+
+.header h1 {
+  font-size: 25px;
+  color: #172554;
+}
+
+.header p {
+  color: #64748b;
+  font-size: 14px;
+  margin-top: 8px;
+}
+
+.mic-icon {
+  width: 90px;
+  height: 90px;
+  background: #dbeafe;
+  color: #2563eb;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  margin: 25px auto;
+}
+
+.timer {
+  text-align: center;
+  font-size: 42px;
+  font-weight: bold;
+  color: #0f172a;
+  margin-bottom: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.status {
+  text-align: center;
+  color: #64748b;
+  font-size: 14px;
+  margin-bottom: 25px;
+}
+
+.controls {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+button {
+  border: none;
+  border-radius: 10px;
+  padding: 13px 18px;
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 14px;
+  transition: .2s;
+}
+
+button:hover {
+  opacity: .85;
+  transform: translateY(-2px);
+}
+
+button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.start {
+  background: #2563eb;
+  color: white;
+}
+
+.pause {
+  background: #f59e0b;
+  color: white;
+}
+
+.stop {
+  background: #ef4444;
+  color: white;
+}
+
+.section {
+  margin-top: 30px;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 20px;
+}
+
+.section h3 {
+  font-size: 16px;
+  color: #172554;
+  margin-bottom: 15px;
+}
+
+input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  margin-bottom: 15px;
+  outline: none;
+}
+
+input:focus {
+  border-color: #2563eb;
+}
+
+.record-item {
+  background: #f8fafc;
+  padding: 15px;
+  border-radius: 10px;
+  margin-bottom: 12px;
+}
+
+.record-item strong {
+  display: block;
+  margin-bottom: 8px;
+  color: #334155;
+  word-break: break-word;
+}
+
+.record-item audio {
+  width: 100%;
+  margin: 8px 0;
+}
+
+.record-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.download {
+  background: #16a34a;
+  color: white;
+}
+
+.delete {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.empty {
+  text-align: center;
+  color: #94a3b8;
+  font-size: 13px;
+  padding: 15px;
+}
+
+.footer {
+  text-align: center;
+  font-size: 12px;
+  color: #94a3b8;
+  margin-top: 25px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="header">
+    <h1>🎙️ Meeting Recorder</h1>
+    <p>Aplikasi perekam meeting offline</p>
+  </div>
+
+  <input
+    type="text"
+    id="meetingName"
+    placeholder="Nama meeting..."
+  >
+
+  <div class="mic-icon">🎤</div>
+
+  <div class="timer" id="timer">00:00:00</div>
+
+  <div class="status" id="status">
+    Siap untuk merekam
+  </div>
+
+  <div class="controls">
+
+    <button class="start" id="startBtn">
+      ● Mulai
+    </button>
+
+    <button class="pause" id="pauseBtn" disabled>
+      ⏸ Pause
+    </button>
+
+    <button class="stop" id="stopBtn" disabled>
+      ■ Stop
+    </button>
+
+  </div>
+
+  <div class="section">
+
+    <h3>📁 Hasil Rekaman</h3>
+
+    <div id="recordings">
+      <div class="empty">
+        Belum ada rekaman.
+      </div>
+    </div>
+
+  </div>
+
+  <div class="footer">
+    Meeting Recorder © 2026
+  </div>
+
+</div>
+
+<script>
+let mediaRecorder;
+let audioChunks = [];
+let stream;
+let startTime = 0;
+let elapsed = 0;
+let timerInterval;
+let recordings = [];
+
+const timer = document.getElementById("timer");
+const statusText = document.getElementById("status");
+
+const startBtn = document.getElementById("startBtn");
+const pauseBtn = document.getElementById("pauseBtn");
+const stopBtn = document.getElementById("stopBtn");
+
+function formatTime(ms) {
+  const seconds = Math.floor(ms / 1000);
+
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+
+  return [h, m, s]
+    .map(v => String(v).padStart(2, "0"))
+    .join(":");
+}
+
+function updateTimer() {
+  timer.textContent =
+    formatTime(elapsed + (Date.now() - startTime));
+}
+
+function startTimer() {
+  startTime = Date.now();
+
+  timerInterval = setInterval(updateTimer, 250);
+}
+
+function pauseTimer() {
+  elapsed += Date.now() - startTime;
+  clearInterval(timerInterval);
+  updateTimer();
+}
+
+startBtn.addEventListener("click", async () => {
+
+  try {
+
+    if (!navigator.mediaDevices?.getUserMedia ||
+        !window.MediaRecorder) {
+      throw new Error(
+        "Browser tidak mendukung perekaman. Gunakan browser modern melalui localhost atau HTTPS."
+      );
+    }
+
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true
+      }
+    });
+
+    audioChunks = [];
+
+    const mimeType = [
+      "audio/webm;codecs=opus",
+      "audio/webm",
+      "audio/mp4"
+    ].find(type => MediaRecorder.isTypeSupported(type));
+
+    mediaRecorder = new MediaRecorder(
+      stream,
+      mimeType ? { mimeType } : {}
+    );
+
+    mediaRecorder.ondataavailable = event => {
+      if (event.data.size > 0) {
+        audioChunks.push(event.data);
+      }
+    };
+
+    mediaRecorder.onstop = () => {
+
+      const blob = new Blob(audioChunks, {
+        type: mediaRecorder.mimeType
+      });
+
+      const url = URL.createObjectURL(blob);
+
+      const name =
+        document.getElementById("meetingName").value.trim()
+        || "Meeting";
+
+      recordings.push({
+        name: name,
+        blob: blob,
+        url: url,
+        duration: formatTime(elapsed)
+      });
+
+      renderRecordings();
+
+      stream.getTracks().forEach(track => track.stop());
+
+      statusText.textContent = "Rekaman berhasil disimpan";
+
+    };
+
+    elapsed = 0;
+    timer.textContent = "00:00:00";
+
+    mediaRecorder.start();
+
+    startTimer();
+
+    startBtn.disabled = true;
+    pauseBtn.disabled = false;
+    stopBtn.disabled = false;
+
+    statusText.textContent = "🔴 Sedang merekam...";
+
+  } catch (error) {
+
+    alert("Tidak dapat mengakses mikrofon: " + error.message);
+
+  }
+
+});
+
+pauseBtn.addEventListener("click", () => {
+
+  if (mediaRecorder.state === "recording") {
+
+    mediaRecorder.pause();
+    pauseTimer();
+
+    pauseBtn.textContent = "▶ Lanjut";
+    statusText.textContent = "⏸ Rekaman dijeda";
+
+  } else if (mediaRecorder.state === "paused") {
+
+    mediaRecorder.resume();
+    startTimer();
+
+    pauseBtn.textContent = "⏸ Pause";
+    statusText.textContent = "🔴 Sedang merekam...";
+
+  }
+
+});
+
+stopBtn.addEventListener("click", () => {
+
+  if (mediaRecorder &&
+      mediaRecorder.state !== "inactive") {
+
+    if (mediaRecorder.state === "recording") {
+      pauseTimer();
+    }
+
+    mediaRecorder.stop();
+
+  }
+
+  clearInterval(timerInterval);
+
+  startBtn.disabled = false;
+  pauseBtn.disabled = true;
+  stopBtn.disabled = true;
+
+  pauseBtn.textContent = "⏸ Pause";
+
+});
+
+function renderRecordings() {
+
+  const container =
+    document.getElementById("recordings");
+
+  container.innerHTML = "";
+
+  if (recordings.length === 0) {
+    container.innerHTML =
+      '<div class="empty">Belum ada rekaman.</div>';
+    return;
+  }
+
+  recordings.forEach((record, index) => {
+
+    const item = document.createElement("div");
+    item.className = "record-item";
+
+    const title = document.createElement("strong");
+    title.textContent = record.name;
+
+    const duration = document.createElement("small");
+    duration.textContent = "Durasi: " + record.duration;
+
+    const audio = document.createElement("audio");
+    audio.controls = true;
+    audio.src = record.url;
+
+    const actions = document.createElement("div");
+    actions.className = "record-actions";
+
+    const download = document.createElement("button");
+    download.className = "download";
+    download.textContent = "⬇ Download";
+
+    download.addEventListener("click", () => {
+
+      const a = document.createElement("a");
+
+      a.href = record.url;
+      a.download = record.name.replace(
+        /[\\/:*?"<>|]/g, "_"
+      ) + ".webm";
+
+      a.click();
+
+    });
+
+    const del = document.createElement("button");
+    del.className = "delete";
+    del.textContent = "🗑 Hapus";
+
+    del.addEventListener("click", () => {
+
+      if (confirm("Hapus rekaman ini?")) {
+
+        URL.revokeObjectURL(record.url);
+
+        recordings.splice(index, 1);
+
+        renderRecordings();
+
+      }
+
+    });
+
+    actions.append(download, del);
+
+    item.append(title, duration, audio, actions);
+
+    container.appendChild(item);
+
+  });
+
+}
+</script>
+
+</body>
+</html>
