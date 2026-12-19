@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Signature</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f3f4f6;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 650px;
+            margin: 30px auto;
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, .08);
+        }
+
+        h2 {
+            margin-top: 0;
+        }
+
+        .signature-box {
+            border: 2px dashed #9ca3af;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 220px;
+            background: white;
+            touch-action: none;
+            cursor: crosshair;
+        }
+
+        .signature-line {
+            border-top: 1px solid #d1d5db;
+            text-align: center;
+            padding: 8px;
+            color: #6b7280;
+            font-size: 12px;
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 11px 18px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .clear {
+            background: #ef4444;
+            color: white;
+        }
+
+        .undo {
+            background: #64748b;
+            color: white;
+        }
+
+        .download {
+            background: #2563eb;
+            color: white;
+        }
+
+        button:hover {
+            opacity: .85;
+        }
+
+        @media(max-width: 480px) {
+            .container {
+                margin: 10px auto;
+                padding: 15px;
+            }
+
+            canvas {
+                height: 180px;
+            }
+
+            .actions button {
+                flex: 1;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h2>Digital Signature</h2>
+        <p>Silakan buat tanda tangan Anda di bawah ini.</p>
+        <div class="signature-box">
+            <canvas id="signatureCanvas"></canvas>
+            <div class="signature-line">
+                Tanda tangan di sini
+            </div>
+        </div>
+
+        <div class="actions">
+            <button class="clear" onclick="clearSignature()">
+                Clear
+            </button>
+
+            <button class="undo" onclick="undoSignature()">
+                Undo
+            </button>
+
+            <button class="download" onclick="downloadSignature()">
+                Download PNG
+            </button>
+
+        </div>
+
+    </div>
+
+    <script>
+
+        const canvas = document.getElementById("signatureCanvas");
+        const ctx = canvas.getContext("2d");
+
+        let isDrawing = false;
+        let strokes = [];
+        let currentStroke = [];
+
+        const penColor = "#000000";
+        const penWidth = 2.5;
+
+        // Resize canvas
+        function resizeCanvas() {
+
+            const rect = canvas.getBoundingClientRect();
+
+            const image = canvas.toDataURL();
+
+            const dpr = window.devicePixelRatio || 1;
+
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            redraw();
+
+        }
+
+        // Get pointer position
+        function getPosition(event) {
+
+            const rect = canvas.getBoundingClientRect();
+
+            return {
+                x: event.clientX - rect.left,
+                y: event.clientY - rect.top
+            };
+
+        }
+
+        // Start drawing
+        canvas.addEventListener("pointerdown", function (event) {
+
+            event.preventDefault();
+
+            isDrawing = true;
+
+            canvas.setPointerCapture(event.pointerId);
+
+            currentStroke = [getPosition(event)];
+
+            redraw();
+
+        });
+
+        // Drawing
+        canvas.addEventListener("pointermove", function (event) {
+
+            if (!isDrawing) return;
+
+            event.preventDefault();
+
+            currentStroke.push(getPosition(event));
+
+            redraw();
+
+        });
+
+        // Stop drawing
+        function stopDrawing() {
+
+            if (!isDrawing) return;
+
+            isDrawing = false;
+
+            if (currentStroke.length > 0) {
+                strokes.push(currentStroke);
+            }
+
+            currentStroke = [];
+
+            redraw();
+
+        }
+
+        canvas.addEventListener("pointerup", stopDrawing);
+        canvas.addEventListener("pointercancel", stopDrawing);
+
+        // Render strokes
+        function drawStroke(stroke) {
+
+            if (stroke.length === 0) return;
+
+            ctx.beginPath();
+
+            ctx.strokeStyle = penColor;
+            ctx.lineWidth = penWidth;
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+
+            ctx.moveTo(stroke[0].x, stroke[0].y);
+
+            for (let i = 1; i < stroke.length; i++) {
+
+                ctx.lineTo(stroke[i].x, stroke[i].y);
+
+            }
+
+            if (stroke.length === 1) {
+                ctx.lineTo(
+                    stroke[0].x + 0.1,
+                    stroke[0].y + 0.1
+                );
+            }
+
+            ctx.stroke();
+
+        }
+
+        // Redraw canvas
+        function redraw() {
+
+            const rect = canvas.getBoundingClientRect();
+
+            ctx.clearRect(0, 0, rect.width, rect.height);
+
+            strokes.forEach(drawStroke);
+
+            if (currentStroke.length > 0) {
+                drawStroke(currentStroke);
+            }
+
+        }
+
+        // Clear signature
+        function clearSignature() {
+
+            strokes = [];
+            currentStroke = [];
+
+            redraw();
+
+        }
+
+        // Undo last stroke
+        function undoSignature() {
+
+            strokes.pop();
+
+            redraw();
+
+        }
+
+        // Download PNG
+        function downloadSignature() {
+
+            if (strokes.length === 0) {
+
+                alert("Silakan buat tanda tangan terlebih dahulu!");
+
+                return;
+
+            }
+
+            // Export dengan background transparan
+            const exportCanvas = document.createElement("canvas");
+
+            const dpr = 2;
+
+            exportCanvas.width = canvas.clientWidth * dpr;
+            exportCanvas.height = canvas.clientHeight * dpr;
+
+            const exportCtx = exportCanvas.getContext("2d");
+
+            exportCtx.scale(dpr, dpr);
+
+            exportCtx.strokeStyle = penColor;
+            exportCtx.lineWidth = penWidth;
+            exportCtx.lineCap = "round";
+            exportCtx.lineJoin = "round";
+
+            strokes.forEach(stroke => {
+
+                if (!stroke.length) return;
+
+                exportCtx.beginPath();
+
+                exportCtx.moveTo(stroke[0].x, stroke[0].y);
+
+                stroke.slice(1).forEach(point => {
+                    exportCtx.lineTo(point.x, point.y);
+                });
+
+                if (stroke.length === 1) {
+                    exportCtx.lineTo(
+                        stroke[0].x + 0.1,
+                        stroke[0].y + 0.1
+                    );
+                }
+
+                exportCtx.stroke();
+
+            });
+
+            const link = document.createElement("a");
+
+            link.download = "digital-signature.png";
+
+            link.href = exportCanvas.toDataURL("image/png");
+
+            link.click();
+
+        }
+
+        // Initial setup
+        resizeCanvas();
+        let resizeTimer;
+        window.addEventListener("resize", () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(resizeCanvas, 150);
+        });
+    </script>
+</body>
+
+</html>
